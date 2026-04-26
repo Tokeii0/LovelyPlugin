@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>LovelyPlugin 设置</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>LovelyPlugin 设置</h1>
+      <p class="subtitle">配置 AI 服务接口</p>
+    </div>
+
+    <form id="settings-form">
+      <div class="form-group">
+        <label for="api-url">API 地址</label>
+        <input type="url" id="api-url" placeholder="https://api.openai.com/v1/chat/completions" required>
+        <p class="hint">兼容 OpenAI 格式的 API 端点（如 DeepSeek、本地 LLM 等）</p>
+      </div>
+
+      <div class="form-group">
+        <label for="api-key">API Key</label>
+        <div class="input-with-toggle">
+          <input type="password" id="api-key" placeholder="sk-..." required>
+          <button type="button" id="toggle-key" class="icon-btn" title="显示/隐藏">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="model-name">模型名称</label>
+        <div class="model-row">
+          <div class="model-input-wrapper">
+            <input type="text" id="model-name" placeholder="gpt-4o" autocomplete="off" required>
+            <button type="button" id="model-dropdown-btn" class="model-dropdown-btn" title="选择模型" tabindex="-1">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </button>
+            <ul id="model-dropdown" class="model-dropdown" hidden></ul>
+          </div>
+          <button type="button" id="refresh-models-btn" class="icon-btn-wide" title="从 API 拉取模型列表">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"/>
+              <polyline points="1 20 1 14 7 14"/>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+            </svg>
+            <span id="refresh-models-label">刷新列表</span>
+          </button>
+        </div>
+        <p class="hint" id="model-hint">填好 API 地址和 Key 后点击"刷新列表"，或直接输入模型名</p>
+      </div>
+
+      <div class="form-group">
+        <label for="system-prompt">系统提示词（可选）</label>
+        <textarea id="system-prompt" rows="6" placeholder="/no_think&#10;你是一名严谨高效的通用做题助手。严格只输出答案：单选题仅输出字母(如A)；多选题按字母顺序连写(如ABD)；判断题输出正确/错误；填空题仅输出答案内容。禁止任何解释、推理或额外说明。留空则使用默认做题提示词。"></textarea>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="test-btn" class="btn btn-secondary">测试连接</button>
+        <button type="submit" class="btn btn-primary">保存设置</button>
+      </div>
+
+      <div id="status-msg" class="status-msg" hidden></div>
+    </form>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>

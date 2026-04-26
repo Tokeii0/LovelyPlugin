@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>XCTF 答题页 Mock - 插件测试沙盒</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #f5f7fa;
+    color: #1f2937;
+    padding: 20px;
+  }
+  .page-header {
+    max-width: 1200px;
+    margin: 0 auto 16px;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: #fff;
+    padding: 16px 24px;
+    border-radius: 10px;
+  }
+  .page-header h1 { font-size: 18px; margin-bottom: 4px; }
+  .page-header p { font-size: 13px; opacity: 0.9; }
+  .exam-container-left { display: none; }
+
+  /* 主答题区 */
+  .contest-question-content {
+    max-width: 1200px;
+    margin: 0 auto;
+    background: #fff;
+    border-radius: 10px;
+    padding: 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  }
+
+  .question-wrapper {
+    padding: 20px 0;
+    border-bottom: 1px dashed #e5e7eb;
+  }
+  .question-wrapper:last-child { border-bottom: none; }
+
+  /* 题目标题 */
+  .practice-basic-title {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .title-num {
+    font-weight: 700;
+    color: #4f46e5;
+    flex-shrink: 0;
+  }
+  .title-score {
+    background: #eef2ff;
+    color: #4f46e5;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .category-name {
+    background: #fef3c7;
+    color: #92400e;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .question-title {
+    flex: 1;
+    font-size: 15px;
+    line-height: 1.7;
+    font-weight: 500;
+  }
+
+  /* 选项区 —— 模拟 Element UI 的 user-select:none */
+  .cb-radio-group, .cb-checkbox-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .option-single, .option-multiple, .option-judge, .option-fill-groups {
+    padding: 0;
+  }
+
+  .option-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 14px;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    cursor: pointer;
+    user-select: none; /* 关键：模拟 Element UI 禁选行为 */
+    -webkit-user-select: none;
+    transition: all 0.15s;
+  }
+  .option-item:hover {
+    border-color: #c7d2fe;
+    background: #f8fafc;
+  }
+  .option-letter {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1.5px solid #d1d5db;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+  .option-content {
+    flex: 1;
+    line-height: 1.6;
+    font-size: 14px;
+  }
+
+  /* 填空题 */
+  .option-fill-groups .fill-input {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    margin-top: 8px;
+    font-size: 14px;
+  }
+
+  /* 侧边题号导航 */
+  .question-list {
+    position: fixed;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: #fff;
+    border-radius: 10px;
+    padding: 14px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    width: 180px;
+  }
+  .question-list h3 { font-size: 13px; margin-bottom: 10px; color: #6b7280; }
+  .topic-list-status {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+  }
+  .topic-status-item {
+    width: 28px;
+    height: 28px;
+    border-radius: 4px;
+    background: #f3f4f6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .topic-status-item.answered { background: #c7f9cc; color: #059669; }
+
+  /* 毒文字（测试过滤器） */
+  .poison-0 { font-size: 0 !important; }
+  .poison-transparent { color: transparent !important; }
+  .poison-offscreen {
+    position: absolute !important;
+    left: -9999px !important;
+    top: -9999px !important;
+  }
+  .poison-opacity { opacity: 0 !important; }
+
+  /* 工具栏（测试应被过滤） */
+  .cherry-toolbar, .toolbar {
+    display: flex;
+    gap: 8px;
+    padding: 8px 0;
+    border-bottom: 1px solid #eee;
+    margin-bottom: 12px;
+    font-size: 12px;
+    color: #9ca3af;
+  }
+  .cherry-toolbar-button { padding: 2px 6px; cursor: pointer; }
+
+  /* 零宽字符会被注入到题干里 */
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <h1>XCTF 答题页 Mock（插件测试沙盒）</h1>
+  <p>复现了真实 XCTF 的 DOM 结构：question-wrapper / cb-radio-group / option-item 等。用浮动按钮的「⚡一键抓题」或「拾取题目」测试。</p>
+</div>
+
+<!-- 伪造一个考试容器结构 -->
+<div class="exam-container-left">
+  <!-- 这里本来有导航侧栏 -->
+</div>
+
+<div class="contest-question-content">
+
+  <!-- ========== 题1：单选题（纯净版） ========== -->
+  <div class="question-wrapper" data-topic="1">
+    <div class="practice-basic-title">
+      <span class="title-num">1.</span>
+      <span class="category-name">【单选题】</span>
+      <span class="title-score">2分</span>
+      <div class="question-title">
+        以下哪项<b>不属于</b>网络安全等级保护 2.0 标准中的基本技术要求？
+      </div>
+    </div>
+
+    <div class="cb-radio-group">
+      <div class="option-single">
+        <label class="option-item">
+          <span class="option-letter">A</span>
+          <span class="option-content">安全物理环境</span>
+        </label>
+        <label class="option-item">
+          <span class="option-letter">B</span>
+          <span class="option-content">安全通信网络</span>
+        </label>
+        <label class="option-item">
+          <span class="option-letter">C</span>
+          <span class="option-content">安全计算环境</span>
+        </label>
+        <label class="option-item">
+          <span class="option-letter">D</span>
+          <span class="option-content">安全舆情监控</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ========== 题2：多选题（含毒文字） ========== -->
+  <div class="question-wrapper" data-topic="2">
+    <div class="practice-basic-title">
+      <span class="title-num">2.</span>
+      <span class="category-name">【多选题】</span>
+      <span class="title-score">3分</span>
+      <div class="question-title">
+        应用平台<span class="poison-0">这是毒文字1不应被捕获</span>在收集、使用个人信息时，应当遵循以下哪些原则？<span class="poison-transparent">无关内容</span>
+      </div>
+    </div>
+
+    <div class="cb-checkbox-group">
+      <div class="option-multiple">
+        <label class="option-item">
+          <span class="option-letter">A</span>
+          <span class="option-content">合法、正当、必要原则<span class="poison-offscreen">干扰文字X</span></span>
+        </label>
+        <label class="option-item">
+          <span class="option-letter">B</span>
+          <span class="option-content">最小化收集原则</span>
+        </label>
+        <label class="option-item">
+          <span class="option-letter">C</span>
+          <span class="option-content">无需告知直接使用</span>
+        </label>
+        <label class="option-item">
+          <span class="option-letter">D</span>
+          <span class="option-content">取得个人明示同意</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ========== 题3：判断题（含零宽字符+工具栏噪声） ========== -->
+  <div class="question-wrapper" data-topic="3">
+    <!-- 这个 toolbar 应被插件过滤掉 -->
+    <div class="cherry-toolbar">
+      <span class="cherry-toolbar-button">加粗</span>
+      <span class="cherry-toolbar-button">斜体</span>
+      <span class="cherry-toolbar-button">删除线</span>
+      <span class="cherry-toolbar-button">文字颜色</span>
+    </div>
+
+    <div class="practice-basic-title">
+      <span class="title-num">3.</span>
+      <span class="category-name">【判断题】</span>
+      <span class="title-score">1分</span>
+      <div class="question-title">
+        平台收集的身份证号、银行卡号等敏感个人信息，未经授权不得对外提供。<!-- 零宽字符: &#8203; &#8204; -->​‌‍
+      </div>
+    </div>
+
+    <div class="cb-radio-group">
+      <div class="option-judge">
+        <label class="option-item">
+          <span class="option-letter">A</span>
+          <span class="option-content">正确</span>
+        </label>
+        <label class="option-item">
+          <span class="option-letter">B</span>
+          <span class="option-content">错误</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ========== 题4：选项缺字母（OCR 残缺场景） ========== -->
+  <div class="question-wrapper" data-topic="4">
+    <div class="practice-basic-title">
+      <span class="title-num">4.</span>
+      <span class="category-name">【单选题】</span>
+      <span class="title-score">2分</span>
+      <div class="question-title">
+        重要业务系统的访问应当遵循以下哪种原则？
+      </div>
+    </div>
+
+    <div class="cb-radio-group">
+      <div class="option-single">
+        <!-- 故意缺了 A 的字母标记 -->
+        <label class="option-item">
+          <span class="option-letter"></span>
+          <span class="option-content">最小必要原则</span>
+        </label>
+        <label class="option-item">
+          <span class="option-letter">B</span>
+          <span class="option-content">全员共享原则</span>
+        </label>
+        <label class="option-item">
+          <span class="option-letter">C</span>
+          <span class="option-content">免密访问原则</span>
+        </label>
+        <label class="option-item">
+          <span class="option-letter">D</span>
+          <span class="option-content">按职责分级访问原则</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ========== 题5：填空题 ========== -->
+  <div class="question-wrapper" data-topic="5">
+    <div class="practice-basic-title">
+      <span class="title-num">5.</span>
+      <span class="category-name">【填空题】</span>
+      <span class="title-score">2分</span>
+      <div class="question-title">
+        信息系统安全等级保护共分为______级，其中第三级对应______保护级。
+      </div>
+    </div>
+
+    <div class="option-fill-groups">
+      <input type="text" class="fill-input" placeholder="第1空">
+      <input type="text" class="fill-input" placeholder="第2空">
+    </div>
+  </div>
+
+
+  <!-- ========== 题6：CSS content:attr() 伪元素渲染答案 ========== -->
+  <div class="question-wrapper" data-topic="6">
+    <div class="practice-basic-title">
+      <span class="title-num">6.</span>
+      <span class="category-name">【单选题】</span>
+      <span class="title-score">2分</span>
+      <div class="question-title">
+        下列哪项<span data-pseudo="是"></span>《网络安全法》规定的网络运营者义务？
+      </div>
+    </div>
+
+    <div class="cb-radio-group">
+      <div class="option-single">
+        <label class="option-item">
+          <span class="option-letter">A</span>
+          <span class="option-content" data-opt="制定网络安全应急预案"></span>
+        </label>
+        <label class="option-item">
+          <span class="option-letter">B</span>
+          <span class="option-content" data-opt="获取用户设备位置"></span>
+        </label>
+        <label class="option-item">
+          <span class="option-letter">C</span>
+          <span class="option-content" data-opt="收集用户社交关系"></span>
+        </label>
+        <label class="option-item">
+          <span class="option-letter">D</span>
+          <span class="option-content" data-opt="共享用户人脸数据"></span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- 侧边题号导航 -->
+<div class="question-list">
+  <h3>题目导航</h3>
+  <div class="topic-list-status">
+    <div class="topic-status-item answered">1</div>
+    <div class="topic-status-item">2</div>
+    <div class="topic-status-item">3</div>
+    <div class="topic-status-item">4</div>
+    <div class="topic-status-item">5</div>
+    <div class="topic-status-item">6</div>
+  </div>
+</div>
+
+<!-- 用 CSS content: attr() 渲染题6的文字（测试伪元素提取） -->
+<style>
+  [data-pseudo]::before { content: attr(data-pseudo); }
+  [data-opt]::before { content: attr(data-opt); }
+</style>
+
+<script>
+  // 题3题干注入零宽字符（测试 sanitize）
+  document.addEventListener('DOMContentLoaded', () => {
+    const q3 = document.querySelectorAll('.question-wrapper')[2].querySelector('.question-title');
+    if (q3) {
+      // 在"平台"之间塞零宽字符
+      q3.innerHTML = q3.innerHTML.replace('平台', '平\u200B台\u200C');
+    }
+
+    // 模拟网站阻止 selectstart 的行为
+    document.addEventListener('selectstart', (e) => {
+      const t = e.target;
+      if (t.closest && t.closest('.option-item, .category-name, .title-score')) {
+        e.preventDefault();
+      }
+    });
+
+    // 点击选项的效果
+    document.querySelectorAll('.option-item').forEach((item) => {
+      item.addEventListener('click', () => {
+        const group = item.parentElement;
+        if (group.classList.contains('option-single') || group.classList.contains('option-judge')) {
+          group.querySelectorAll('.option-item').forEach((s) => {
+            s.style.background = '';
+            s.style.borderColor = '#e5e7eb';
+          });
+        }
+        item.style.background = '#eef2ff';
+        item.style.borderColor = '#4f46e5';
+      });
+    });
+  });
+</script>
+
+</body>
+</html>

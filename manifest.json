@@ -1,0 +1,66 @@
+{
+  "manifest_version": 3,
+  "name": "LovelyPlugin",
+  "version": "1.0.0",
+  "description": "选中文字、拾取题目或截取屏幕区域，让 AI 快速作答",
+  "permissions": ["activeTab", "storage"],
+  "host_permissions": ["<all_urls>"],
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background/service-worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": [
+        "lib/marked.min.js",
+        "content/modules/ai-client.js",
+        "content/modules/markdown-renderer.js",
+        "content/modules/ocr.js",
+        "content/modules/text-selection.js",
+        "content/modules/screenshot.js",
+        "content/modules/chat-panel.js",
+        "content/modules/element-picker.js",
+        "content/modules/fab.js",
+        "content/content-main.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "take-screenshot": {
+      "suggested_key": {
+        "default": "Alt+Shift+Q"
+      },
+      "description": "框选截图并提问"
+    },
+    "pick-element": {
+      "suggested_key": {
+        "default": "Alt+Shift+W"
+      },
+      "description": "拾取题目"
+    }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["content/styles/content.css", "icons/*"],
+      "matches": ["<all_urls>"]
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
